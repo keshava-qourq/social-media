@@ -7,7 +7,29 @@ _No routes found._
 <!-- sdlc:auto:end endpoints -->
 
 <!-- sdlc:auto:start drift -->
-_Code matches the designed API._
+**Designed but missing:**
+
+- DELETE /comments/{comment_id}
+- DELETE /posts/{post_id}
+- DELETE /posts/{post_id}/like
+- DELETE /users/{user_id}/follow
+- GET /auth/me
+- GET /feed/discover
+- GET /feed/home
+- GET /healthz
+- GET /posts/{post_id}
+- GET /posts/{post_id}/comments
+- GET /users/search
+- GET /users/{user_id}
+- GET /users/{user_id}/posts
+- PATCH /users/me
+- POST /auth/login
+- POST /auth/logout
+- POST /auth/signup
+- POST /posts
+- POST /posts/{post_id}/comments
+- POST /posts/{post_id}/like
+- POST /users/{user_id}/follow
 <!-- sdlc:auto:end drift -->
 
 <!-- sdlc:auto:start source -->

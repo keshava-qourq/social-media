@@ -2,6 +2,515 @@
 openapi: 3.1.0
 info:
   title: Social-media
-  version: architecture-v0
+  version: architecture-v1
   description: Designed API from the approved architecture (not extracted from code).
-paths: {}
+paths:
+  /auth/login:
+    post:
+      summary: Start a session for an existing member. Wrong password and unknown
+        address both return the same generic failure.
+      description: Start a session for an existing member. Wrong password and unknown
+        address both return the same generic failure.
+      operationId: post_auth_login
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{email, password}'
+      responses:
+        '200':
+          description: '200 {token, expires_at, user} | 401 {error: ''email address
+            or password is incorrect''}'
+      security:
+      - bearerAuth: []
+  /auth/logout:
+    post:
+      summary: Revoke only the presented session token - other devices stay signed
+        in.
+      description: Revoke only the presented session token - other devices stay signed
+        in.
+      operationId: post_auth_logout
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: (empty body)
+      responses:
+        '200':
+          description: 204 No Content
+      security:
+      - bearerAuth: []
+  /auth/me:
+    get:
+      summary: Return the signed-in member for session rehydration on page load.
+      description: Return the signed-in member for session rehydration on page load.
+      operationId: get_auth_me
+      parameters: []
+      responses:
+        '200':
+          description: 200 {id, display_name, bio, email, created_at} | 401
+      security:
+      - bearerAuth: []
+  /auth/signup:
+    post:
+      summary: Create an account and start a session. Refuses a duplicate email with
+        a sign-in hint and flags invalid email, password u
+      description: Create an account and start a session. Refuses a duplicate email
+        with a sign-in hint and flags invalid email, password under 10 characters,
+        missing name or missing terms acceptance.
+      operationId: post_auth_signup
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{email, password, display_name, accepted_terms: true}'
+      responses:
+        '200':
+          description: '201 {token, expires_at, user: {id, display_name, bio, created_at}}
+            | 409 {error: ''email_already_registered''} | 422 field errors'
+      security:
+      - bearerAuth: []
+  /comments/{comment_id}:
+    delete:
+      summary: Author-only delete of a comment. The post's author has no delete power
+        over other members' comments at this scope.
+      description: Author-only delete of a comment. The post's author has no delete
+        power over other members' comments at this scope.
+      operationId: delete_comments_comment_id
+      parameters:
+      - name: comment_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: '204 | 403 {error: ''not_the_author''}'
+      security:
+      - bearerAuth: []
+  /feed/discover:
+    get:
+      summary: Recent posts from all members, strictly newest first, same page shape
+        as Home.
+      description: Recent posts from all members, strictly newest first, same page
+        shape as Home.
+      operationId: get_feed_discover
+      parameters: []
+      responses:
+        '200':
+          description: '200 {items: [PostOut], next_cursor, has_more}'
+      security:
+      - bearerAuth: []
+  /feed/home:
+    get:
+      summary: Posts from followed members plus the viewer's own, strictly newest
+        first, 20 per page by keyset cursor.
+      description: Posts from followed members plus the viewer's own, strictly newest
+        first, 20 per page by keyset cursor.
+      operationId: get_feed_home
+      parameters: []
+      responses:
+        '200':
+          description: '200 {items: [{id, author: {id, display_name}, body, created_at,
+            like_count, comment_count, liked_by_me}], next_cursor, has_more}'
+      security:
+      - bearerAuth: []
+  /healthz:
+    get:
+      summary: Liveness and database connectivity probe for the platform.
+      description: Liveness and database connectivity probe for the platform.
+      operationId: get_healthz
+      parameters: []
+      responses:
+        '200':
+          description: '200 {status: ''ok''}'
+      security:
+      - bearerAuth: []
+  /posts:
+    post:
+      summary: Publish a text post of 1-500 characters after trimming. Whitespace-only
+        is refused.
+      description: Publish a text post of 1-500 characters after trimming. Whitespace-only
+        is refused.
+      operationId: post_posts
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{body}'
+      responses:
+        '200':
+          description: '201 PostOut | 422 {error: ''body must be 1 to 500 characters''}'
+      security:
+      - bearerAuth: []
+  /posts/{post_id}:
+    get:
+      summary: Single post with counts and the viewer's like state. A deleted post
+        returns 404 so the client shows 'this post is no lon
+      description: Single post with counts and the viewer's like state. A deleted
+        post returns 404 so the client shows 'this post is no longer available'.
+      operationId: get_posts_post_id
+      parameters:
+      - name: post_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: '200 PostOut | 404 {error: ''post_not_available''}'
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Author-only delete. Removes the post with its likes and comments. A
+        non-author request is refused and the post remains.
+      description: Author-only delete. Removes the post with its likes and comments.
+        A non-author request is refused and the post remains.
+      operationId: delete_posts_post_id
+      parameters:
+      - name: post_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: '204 | 403 {error: ''not_the_author''} | 404'
+      security:
+      - bearerAuth: []
+  /posts/{post_id}/comments:
+    get:
+      summary: Flat comment list for a post, oldest first, paginated.
+      description: Flat comment list for a post, oldest first, paginated.
+      operationId: get_posts_post_id_comments
+      parameters:
+      - name: post_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: '200 {items: [{id, author: {id, display_name}, body, created_at,
+            is_mine}], next_cursor, has_more}'
+      security:
+      - bearerAuth: []
+    post:
+      summary: Add a comment of 1-300 characters to the end of the list.
+      description: Add a comment of 1-300 characters to the end of the list.
+      operationId: post_posts_post_id_comments
+      parameters:
+      - name: post_id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{body}'
+      responses:
+        '200':
+          description: 201 CommentOut | 422 | 404 post not available
+      security:
+      - bearerAuth: []
+  /posts/{post_id}/like:
+    post:
+      summary: Like a post, including your own. Idempotent - one like per member per
+        post.
+      description: Like a post, including your own. Idempotent - one like per member
+        per post.
+      operationId: post_posts_post_id_like
+      parameters:
+      - name: post_id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: 'path: post_id'
+      responses:
+        '200':
+          description: '200 {liked_by_me: true, like_count}'
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Remove your like. Idempotent.
+      description: Remove your like. Idempotent.
+      operationId: delete_posts_post_id_like
+      parameters:
+      - name: post_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: '200 {liked_by_me: false, like_count}'
+      security:
+      - bearerAuth: []
+  /users/me:
+    patch:
+      summary: Edit own display name (required, 1-50) and bio (optional, 0-160). Refusal
+        names the offending field and leaves the profi
+      description: Edit own display name (required, 1-50) and bio (optional, 0-160).
+        Refusal names the offending field and leaves the profile unchanged.
+      operationId: patch_users_me
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{display_name, bio}'
+      responses:
+        '200':
+          description: 200 {id, display_name, bio} | 422 field errors
+      security:
+      - bearerAuth: []
+  /users/search:
+    get:
+      summary: Case-insensitive substring match on display name only, 20 per page.
+        Empty q returns an empty list and a prompt flag.
+      description: Case-insensitive substring match on display name only, 20 per page.
+        Empty q returns an empty list and a prompt flag.
+      operationId: get_users_search
+      parameters: []
+      responses:
+        '200':
+          description: '200 {items: [{id, display_name, bio_snippet, is_following}],
+            next_cursor, has_more}'
+      security:
+      - bearerAuth: []
+  /users/{user_id}:
+    get:
+      summary: 'Public-to-members profile: name, bio, follower and following counts,
+        whether the viewer follows them and whether it is t'
+      description: 'Public-to-members profile: name, bio, follower and following counts,
+        whether the viewer follows them and whether it is the viewer''s own profile.
+        Email is never included.'
+      operationId: get_users_user_id
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 200 {id, display_name, bio, follower_count, following_count,
+            is_following, is_self} | 404
+      security:
+      - bearerAuth: []
+  /users/{user_id}/follow:
+    post:
+      summary: Follow a member. Idempotent - a duplicate request never increases the
+        count twice. Self-follow is refused.
+      description: Follow a member. Idempotent - a duplicate request never increases
+        the count twice. Self-follow is refused.
+      operationId: post_users_user_id_follow
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: 'path: user_id'
+      responses:
+        '200':
+          description: '200 {is_following: true, follower_count} | 400 {error: ''cannot_follow_self''}'
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Unfollow a member. Idempotent.
+      description: Unfollow a member. Idempotent.
+      operationId: delete_users_user_id_follow
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: '200 {is_following: false, follower_count}'
+      security:
+      - bearerAuth: []
+  /users/{user_id}/posts:
+    get:
+      summary: That member's posts newest first with keyset pagination. Empty list
+        drives the empty-state message.
+      description: That member's posts newest first with keyset pagination. Empty
+        list drives the empty-state message.
+      operationId: get_users_user_id_posts
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: '200 {items: [PostOut], next_cursor, has_more}'
+      security:
+      - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    users:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        password_hash:
+          type: string
+        display_name:
+          type: string
+        bio:
+          type: string
+        avatar_url:
+          type: string
+        terms_accepted_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - email
+      - password_hash
+      - display_name
+      - terms_accepted_at
+      - created_at
+      - updated_at
+    sessions:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        token_hash:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        last_seen_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type: string
+          format: date-time
+        user_agent:
+          type: string
+      required:
+      - id
+      - user_id
+      - token_hash
+      - created_at
+      - last_seen_at
+    posts:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        author_id:
+          type: string
+          format: uuid
+        body:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - author_id
+      - body
+      - created_at
+    comments:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        post_id:
+          type: string
+          format: uuid
+        author_id:
+          type: string
+          format: uuid
+        body:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - post_id
+      - author_id
+      - body
+      - created_at
+    likes:
+      type: object
+      properties:
+        post_id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - post_id
+      - user_id
+      - created_at
+    follows:
+      type: object
+      properties:
+        follower_id:
+          type: string
+          format: uuid
+        followee_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - follower_id
+      - followee_id
+      - created_at
